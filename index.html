@@ -31,6 +31,9 @@
 .pill.b{color:var(--buy);background:color-mix(in srgb,var(--buy) 14%,transparent)}.pill.s{color:var(--sell);background:color-mix(in srgb,var(--sell) 16%,transparent)}
 .stk{font-size:11px;font-weight:700;border-radius:5px;padding:2px 6px;color:var(--card)}.stk.b{background:var(--buy)}.stk.s{background:var(--sell)}
 .cell.nb{border:1.5px solid var(--buy)}.cell.ns{border:1.5px solid var(--sell)}.cell .big{font-size:13px}.cell .big b{font-size:14px}
+.chs{display:flex;gap:3px}.ch{flex:1;min-width:0;border:1.5px solid;border-radius:8px;padding:5px 0 4px;text-align:center;display:flex;flex-direction:column;gap:1px;font-variant-numeric:tabular-nums}
+.ch small{font-size:10px}.ch b{font-size:11px}.ch.b{border-color:var(--buy);color:var(--buy)}.ch.s{border-color:var(--sell);color:var(--sell)}
+.ch.b.on{background:var(--buy);color:var(--card)}.ch.s.on{background:var(--sell);color:var(--card)}.ch.now{background:var(--ink);border-color:var(--ink);color:var(--card)}
 .note{font-size:12px;color:var(--mute);line-height:1.5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -103,7 +106,7 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
 <script>
 'use strict';
 // 데이터 위치. REPO 가 비어 있으면 같은 폴더의 data.enc.json 을 읽는다.
-const REPO='sean191919/board';const DATA_BRANCH='data';const VER='5';
+const REPO='sean191919/board';const DATA_BRANCH='data';const VER='6';
 // 화면이 새로 올라오면 스스로 새 버전을 받아 온다(홈 화면 앱은 새로고침 버튼이 없어서).
 async function checkVer(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);if(v!==VER&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}catch(e){}}
 const $=s=>document.querySelector(s);
@@ -241,6 +244,15 @@ function distTrack(c){
   const R=hs?`<div class="num">${SELL} <b>${px(c.next_sell)}</b></div><div class="small num">↑ ${ap(c.next_sell,c.price)} 오르면 체결</div>`:`<div class="sub">팔 물량 없음</div><div class="small">회전분 모두 팔림</div>`;
   return `<div class="track${hb&&hs?'':hb?' openr':' openl'}" role="img" aria-label="${c.sym} 현재가 위치"><span class="dot" style="left:${(p*100).toFixed(1)}%;background:${col(c.sym)}"></span></div><div class="pair"><div>${L}</div><div class="r">${R}</div></div>`;
 }
+function chipRow(c){
+  const bs=c.slots.filter(x=>x.st==='buy').map(x=>x.buy).sort((a,b)=>b-a),ss=c.slots.filter(x=>x.st==='held'&&x.sell).map(x=>x.sell).sort((a,b)=>a-b);
+  let h='';
+  for(let i=bs.length-1;i>=0;i--)h+=`<div class="ch b${i===0?' on':''}"><small>매수${i+1}</small><b>↓${ap(bs[i],c.price)}</b></div>`;
+  h+=`<div class="ch now"><small>현재</small><b>●</b></div>`;
+  ss.forEach((v,i)=>{h+=`<div class="ch s${i===0?' on':''}"><small>매도${i+1}</small><b>↑${ap(v,c.price)}</b></div>`});
+  const L=bs.length?`${BUY}1 <b>${px(bs[0])}</b>`:'매수 대기 없음',R=ss.length?`${SELL}1 <b>${px(ss[0])}</b>`:'팔 물량 없음';
+  return `<div class="chs" role="img" aria-label="${c.sym} 매수 대기 ${bs.length}칸, 매도 예약 ${ss.length}칸">${h}</div><div class="pair num" style="margin-top:6px;font-size:12px;color:var(--mute)"><span>${L}</span><span>${R}</span></div>`;
+}
 function vHome(){
   const tp=D.today.profit||0;
   return `<div class="tiles">
@@ -248,8 +260,8 @@ function vHome(){
 <div class="tile"><span class="sub">누적 수익</span><b class="num ${sg(D.pool.realized)}">${won(D.pool.realized)}</b><span class="small">회전 ${D.pool.trips}회 · ${md(D.pool.since)}부터</span></div></div>
 ${fundCard()}
 <div class="card"><div class="head"><h2>최근 24시간 등락률</h2><span class="small">그래프를 누르면 값 표시</span></div><div class="chartbox" id="hc"></div></div>
-<div class="card" style="padding-bottom:0;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>다음 주문까지 남은 거리</h2><span class="small">점 = 현재가 · 왼쪽 끝 ${BUY} · 오른쪽 끝 ${SELL}</span></div>
-${D.coins.map(c=>`<a class="drow" href="#coin/${c.sym}"><div class="pair" style="align-items:center;margin-bottom:10px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b>${c.sym}</b><span class="num">현재 <b>${px(c.price)}</b>원</span></span>${chev}</div>${distTrack(c)}</a>`).join('')}</div>
+<div class="card" style="padding-bottom:0;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>다음 주문까지 남은 거리</h2><span class="small">왼쪽 ${BUY} 대기 · 오른쪽 ${SELL} 예약</span></div>
+${D.coins.map(c=>`<a class="drow" href="#coin/${c.sym}"><div class="pair" style="align-items:center;margin-bottom:10px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b>${c.sym}</b><span class="num">현재 <b>${px(c.price)}</b>원</span></span>${chev}</div>${chipRow(c)}</a>`).join('')}</div>
 <div class="card" style="padding-bottom:4px;padding-top:10px"><div class="head" style="align-items:center;margin-bottom:0"><h2>최근 체결</h2><a class="sub" href="#history" style="padding:6px 0 6px 12px">전체 보기</a></div>
 ${D.fills.slice(0,3).map(fillRow).join('')||'<div class="sub" style="padding:10px 0">아직 체결이 없습니다.</div>'}</div>`;
 }
