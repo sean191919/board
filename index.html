@@ -74,6 +74,7 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
   <button id="go">열기</button>
   <div class="err" id="err" role="alert"></div>
 </div>
+<div id="wait" class="sub" style="padding:140px 24px;text-align:center">불러오는 중…</div>
 <div id="app" hidden></div>
 <nav id="nav" hidden aria-label="화면 이동"><div>
 <a href="#home" data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>홈</a>
@@ -134,15 +135,15 @@ async function load(first){
   try{ENV=await fetchEnv()}catch(e){if(first)showLock('데이터를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.');return}
   if(!KEY){showLock('');return}
   try{D=await decrypt(ENV,KEY)}catch(e){KEY=null;localStorage.removeItem('k');showLock('저장된 비밀번호가 맞지 않습니다. 다시 입력해 주세요.');return}
-  $('#lock').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;
+  $('#wait').hidden=true;$('#lock').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;
   if(D.t!==lastT||first){lastT=D.t;render()}else stamp();
 }
-function showLock(msg){$('#app').hidden=true;$('#nav').hidden=true;$('#lock').hidden=false;$('#err').textContent=msg||''}
+function showLock(msg){$('#wait').hidden=true;$('#app').hidden=true;$('#nav').hidden=true;$('#lock').hidden=false;$('#err').textContent=msg||''}
 async function unlock(pw){
   if(!ENV){try{ENV=await fetchEnv()}catch(e){$('#err').textContent='데이터를 불러오지 못했습니다.';return}}
   $('#go').disabled=true;$('#err').textContent='확인 중…';
   try{const k=await keyFromPass(pw.trim(),ENV);D=await decrypt(ENV,k);KEY=k;localStorage.setItem('k',k);
-    $('#lock').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;lastT=D.t;render()}
+    $('#wait').hidden=true;$('#lock').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;lastT=D.t;render()}
   catch(e){$('#err').textContent='비밀번호가 맞지 않습니다.'}
   $('#go').disabled=false;
 }
@@ -177,7 +178,7 @@ function homeChart(el){
   const W=el.clientWidth,H=216,l=34,rgt=46,t=12,b=24,w=W-l-rgt,h=H-t-b;
   const S=D.coins.map(c=>{const s=c.series.slice(-97),p0=s[0][1];return{sym:c.sym,ts:s.map(p=>p[0]),v:s.map(p=>(p[1]/p0-1)*100)}});
   const n=Math.min(...S.map(s=>s.v.length));
-  let m=Math.max(0.5,...S.flatMap(s=>s.v.map(Math.abs)));const step=[0.25,0.5,1,2,2.5,5,10,20].find(s=>m/s<=3)||50;m=Math.ceil(m/step-1e-9)*step;
+  let m=Math.max(0.5,...S.flatMap(s=>s.v.map(Math.abs)));const step=[0.5,1,2,5,10,20].find(s=>m/s<=4)||50;m=Math.ceil(m/step-1e-9)*step;
   const X=i=>l+w*i/(n-1),Y=v=>t+h*(1-(v+m)/(2*m));
   let g='';
   for(let v=-m;v<=m+1e-9;v+=step){const y=Y(v),zero=Math.abs(v)<1e-9;
