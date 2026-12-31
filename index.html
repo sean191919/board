@@ -16,7 +16,7 @@
 :root{--bg:#f9f9f9;--card:#fff;--ink:#191919;--mute:#666;--line:#e7e7e7;--edge:rgba(11,11,11,.10);
 --BTC:#257de0;--ETH:#f47230;--SOL:#00b894;--XRP:#f2a600;--buy:#c0392b;--sell:#1f5fbf;--axis:#c2c2c2;--track:#ededed;--up:#006c10;--down:#c62828;--warnbg:#fff6e0;--warnbd:#e9c46a;--warnink:#8a5a00}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0b0b0b;--card:#191919;--ink:#efefef;--mute:#9c9c9c;--line:#303030;--edge:rgba(255,255,255,.10);--BTC:#338ced;--ETH:#e76624;--SOL:#00a888;--XRP:#d28e05;--buy:#eb6263;--sell:#6aabf1;--axis:#474747;--track:#303030;--up:#53c556;--down:#eb6263;--warnbg:#2a2210;--warnbd:#6b5514;--warnink:#fbb315}
-.up{color:var(--up)}.down{color:var(--down)}
+.up{color:var(--up)}.down{color:var(--down)}.cb{color:var(--buy);font-weight:700}.cs{color:var(--sell);font-weight:700}
 .ib{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;margin:-10px -10px -10px 0;color:var(--ink)}
 .stack{display:flex;gap:2px;height:10px;border-radius:5px;background:var(--track);overflow:hidden;margin:6px 0 4px}.stack span{height:100%}
 .drow{display:block;padding:11px 0;border-top:1px solid var(--line)}.drow:first-of-type{border-top:0}
@@ -96,7 +96,7 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
 <script>
 'use strict';
 // 데이터 위치. REPO 가 비어 있으면 같은 폴더의 data.enc.json 을 읽는다.
-const REPO='sean191919/board';const DATA_BRANCH='data';const VER='3';
+const REPO='sean191919/board';const DATA_BRANCH='data';const VER='4';
 // 화면이 새로 올라오면 스스로 새 버전을 받아 온다(홈 화면 앱은 새로고침 버튼이 없어서).
 async function checkVer(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);if(v!==VER&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}catch(e){}}
 const $=s=>document.querySelector(s);
@@ -212,7 +212,7 @@ function homeChart(el){
 const chev='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 3l4 4-4 4"/></svg>';
 function fillRow(f){
   const buy=f.side==='buy';
-  return `<div class="fill"><div class="sub num" style="width:74px">${when(f.t)}</div><span class="sw" style="background:${col(f.sym)}"></span><div style="width:60px;font-weight:600">${f.sym} ${buy?'매수':'매도'}</div><div class="grow num">${px(f.price)}</div><div class="r num ${buy?'':sg(f.net)}" style="${buy?'color:var(--mute);font-size:12px':'font-weight:700'}">${buy?man(Math.round(f.krw/1000)*1000):won(f.net)}</div></div>`;
+  return `<div class="fill"><div class="sub num" style="width:74px">${when(f.t)}</div><span class="sw" style="background:${col(f.sym)}"></span><div style="width:60px;font-weight:600">${f.sym} ${buy?'<span class="cb">매수</span>':'<span class="cs">매도</span>'}</div><div class="grow num">${px(f.price)}</div><div class="r num ${buy?'':sg(f.net)}" style="${buy?'color:var(--mute);font-size:12px':'font-weight:700'}">${buy?man(Math.round(f.krw/1000)*1000):won(f.net)}</div></div>`;
 }
 function fundCard(){
   let held=0,wait=0,hn=0,wn=0;
@@ -232,7 +232,7 @@ function vHome(){
 ${fundCard()}
 <div class="card"><div class="head"><h2>최근 24시간 등락률</h2><span class="small">그래프를 누르면 값 표시</span></div><div class="chartbox" id="hc"></div></div>
 <div class="card" style="padding-bottom:0;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>다음 주문까지 남은 거리</h2><span class="small">지금 가격 기준</span></div>
-${D.coins.map(c=>`<a class="drow" href="#coin/${c.sym}"><div class="pair" style="align-items:center"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b>${c.sym}</b><span class="num">${px(c.price)}원</span></span>${chev}</div><div class="d2"><span>↓ ${c.next_buy?`<b class="num">${ap(c.next_buy,c.price)}</b> 내리면 매수`:'매수 대기 없음'}</span><span>↑ ${c.next_sell?`<b class="num">${ap(c.next_sell,c.price)}</b> 오르면 매도`:'팔 물량 없음'}</span></div></a>`).join('')}</div>
+${D.coins.map(c=>`<a class="drow" href="#coin/${c.sym}"><div class="pair" style="align-items:center"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b>${c.sym}</b><span class="num">${px(c.price)}원</span></span>${chev}</div><div class="d2"><span>↓ ${c.next_buy?`<b class="num">${ap(c.next_buy,c.price)}</b> 내리면 <span class="cb">매수</span>`:'매수 대기 없음'}</span><span>↑ ${c.next_sell?`<b class="num">${ap(c.next_sell,c.price)}</b> 오르면 <span class="cs">매도</span>`:'팔 물량 없음'}</span></div></a>`).join('')}</div>
 <div class="card" style="padding-bottom:4px;padding-top:10px"><div class="head" style="align-items:center;margin-bottom:0"><h2>최근 체결</h2><a class="sub" href="#history" style="padding:6px 0 6px 12px">전체 보기</a></div>
 ${D.fills.slice(0,3).map(fillRow).join('')||'<div class="sub" style="padding:10px 0">아직 체결이 없습니다.</div>'}</div>`;
 }
@@ -243,14 +243,14 @@ function vOrders(){
     const hs=c.slots.filter(x=>x.st==='held'),bs=c.slots.filter(x=>x.st==='buy'),n=D.pool.slots;
     let bar;
     if(c.next_buy&&c.next_sell){const p=Math.max(0,Math.min(1,(c.price-c.next_buy)/(c.next_sell-c.next_buy)));
-      bar=`<div class="small" style="margin-top:12px">현재가 위치 · 점이 왼쪽 끝에 닿으면 매수, 오른쪽 끝에 닿으면 매도</div><div class="track"><span class="dot" style="left:${(p*100).toFixed(1)}%;background:${col(c.sym)}"></span></div>
-<div class="pair"><div><div class="num">매수 <b>${px(c.next_buy)}</b></div><div class="small num">${ap(c.next_buy,c.price)} 내리면</div></div><div class="r"><div class="num">매도 <b>${px(c.next_sell)}</b></div><div class="small num">${ap(c.next_sell,c.price)} 오르면</div></div></div>`}
+      bar=`<div class="small" style="margin-top:12px">현재가 위치 · 점이 왼쪽 끝에 닿으면 <span class="cb">매수</span>, 오른쪽 끝에 닿으면 <span class="cs">매도</span></div><div class="track"><span class="dot" style="left:${(p*100).toFixed(1)}%;background:${col(c.sym)}"></span></div>
+<div class="pair"><div><div class="num"><span class="cb">매수</span> <b>${px(c.next_buy)}</b></div><div class="small num">${ap(c.next_buy,c.price)} 내리면</div></div><div class="r"><div class="num"><span class="cs">매도</span> <b>${px(c.next_sell)}</b></div><div class="small num">${ap(c.next_sell,c.price)} 오르면</div></div></div>`}
     else if(c.next_buy)bar=`<div class="note" style="margin-top:10px">회전 물량이 모두 팔려서 지금은 팔 주문이 없습니다. <b class="num" style="color:var(--ink)">${px(c.next_buy)}</b>까지 내리면(${ap(c.next_buy,c.price)}) 다시 삽니다.</div>`;
     else if(c.next_sell)bar=`<div class="note" style="margin-top:10px">칸이 모두 차서 매수 대기가 없습니다. <b class="num" style="color:var(--ink)">${px(c.next_sell)}</b>까지 오르면(${ap(c.next_sell,c.price)}) 한 칸이 팔립니다.</div>`;
     else bar=`<div class="note" style="margin-top:10px">걸려 있는 주문이 없습니다.</div>`;
     const cells=c.slots.map(x=>x.st==='held'
-      ?`<div class="cell"><div class="ct"><span class="sw" style="background:${col(c.sym)}"></span><b>보유</b><span class="small num" style="margin-left:auto">${x.at?when(x.at):''}</span></div><div class="num"><b>${px(x.buy)}</b>에 삼</div><div class="small num">${x.sell?px(x.sell)+'에 팔 예정':'매도 주문 준비 중'}</div></div>`
-      :`<div class="cell"><div class="ct"><span class="sw" style="box-shadow:inset 0 0 0 1.5px ${col(c.sym)}"></span><b>매수 대기</b></div><div class="num"><b>${px(x.buy)}</b>에 살 예정</div><div class="small num">${ap(x.buy,c.price)} 내리면 체결</div></div>`).join('')
+      ?`<div class="cell"><div class="ct"><span class="sw" style="background:${col(c.sym)}"></span><b>보유</b><span class="small num" style="margin-left:auto">${x.at?when(x.at):''}</span></div><div class="num"><b>${px(x.buy)}</b>에 <span class="cb">매수</span>함</div><div class="small num">${x.sell?px(x.sell)+'에 <span class="cs">매도</span> 예정':'매도 주문 준비 중'}</div></div>`
+      :`<div class="cell"><div class="ct"><span class="sw" style="box-shadow:inset 0 0 0 1.5px ${col(c.sym)}"></span><b class="cb">매수 대기</b></div><div class="num"><b>${px(x.buy)}</b>에 <span class="cb">매수</span> 예정</div><div class="small num">${ap(x.buy,c.price)} 내리면 체결</div></div>`).join('')
       +Array.from({length:Math.max(0,n-c.slots.length)},()=>`<div class="cell empty"><div class="ct"><b>빈 칸</b></div><div class="small">가격이 움직이면 다시 채워짐</div></div>`).join('');
     return `<div class="card"><a href="#coin/${c.sym}" class="pair" style="align-items:center;min-height:28px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b style="font-size:15px">${c.sym}</b></span><span style="display:flex;align-items:center;gap:6px"><span class="num" style="font-size:15px;font-weight:700">${px(c.price)}원</span>${chev}</span></a>${bar}
 <div class="small" style="margin-top:12px">${n}칸 중 보유 ${hs.length}칸 · 매수 대기 ${bs.length}칸</div><div class="cells">${cells}</div></div>`}).join('');
@@ -283,8 +283,8 @@ function vCoin(){
   const s=c.series,p24=s[Math.max(0,s.length-97)][1],ch=(c.price/p24-1)*100;
   const chips=`<div class="chips" role="tablist">${D.coins.map(x=>`<a class="chip${x.sym===c.sym?' on':''}" role="tab" aria-selected="${x.sym===c.sym}" href="#coin/${x.sym}"><span class="sw" style="background:${col(x.sym)}"></span>${x.sym}</a>`).join('')}</div>`;
   const rows=c.slots.map(x=>x.st==='held'
-    ?`<div class="row"><span class="tag" style="background:var(--ink);color:var(--card);border-color:var(--ink)">보유</span><span class="grow num">${px(x.buy)} 에 삼</span><span class="r num">${x.sell?`<b>${px(x.sell)}</b> 에 팔 예정 <span class="sub">${ap(x.sell,c.price)} 오르면</span>`:'매도 준비 중'}</span></div>`
-    :`<div class="row"><span class="tag">대기</span><span class="grow num"><b>${px(x.buy)}</b> 에 매수 예약</span><span class="r num sub">${ap(x.buy,c.price)} 내리면</span></div>`).join('');
+    ?`<div class="row"><span class="tag" style="background:var(--ink);color:var(--card);border-color:var(--ink)">보유</span><span class="grow num">${px(x.buy)} 에 <span class="cb">매수</span></span><span class="r num">${x.sell?`<b>${px(x.sell)}</b> 에 <span class="cs">매도</span> 예정 <span class="sub">${ap(x.sell,c.price)} 오르면</span>`:'매도 준비 중'}</span></div>`
+    :`<div class="row"><span class="tag">대기</span><span class="grow num"><b>${px(x.buy)}</b> 에 <span class="cb">매수</span> 예약</span><span class="r num sub">${ap(x.buy,c.price)} 내리면</span></div>`).join('');
   let bag='';
   if(c.bag){const val=c.bag.qty*c.price,pl=val-c.bag.cost;
     bag=`<div class="card"><div class="head"><h2>장기 보유분</h2><span class="small">설 전까지 보유, 손실 매도 없음</span></div>
@@ -294,7 +294,7 @@ function vCoin(){
 <div class="row"><span class="grow">평균가까지</span><b class="num">${pct(dist(c.bag.avg,c.price))}</b></div></div>`}
   return chips+`<div class="card"><div class="pair" style="align-items:baseline;margin-bottom:6px"><div class="num" style="font-size:22px;font-weight:700">${px(c.price)}<span style="font-size:13px;font-weight:500"> 원</span></div><div class="num ${sg(ch)}">24시간 ${pct(ch,2)}</div></div>
 <div class="chartbox" id="cc"></div>
-<div class="small" style="display:flex;gap:14px;margin-top:6px"><span><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--sell)" stroke-dasharray="6 3"/></svg> 매도 예약</span><span><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--buy)" stroke-dasharray="2 3"/></svg> 매수 대기</span><span>범위 밖 주문은 아래 목록</span></div></div>
+<div class="small" style="display:flex;gap:14px;margin-top:6px"><span><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--sell)" stroke-dasharray="6 3"/></svg> <span class="cs">매도</span> 예약</span><span><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="var(--buy)" stroke-dasharray="2 3"/></svg> <span class="cb">매수</span> 대기</span><span>범위 밖 주문은 아래 목록</span></div></div>
 <div class="card" style="padding-bottom:2px;padding-top:10px"><h2 style="margin-bottom:2px">회전 칸 ${c.slots.length} / ${D.pool.slots}</h2>${rows||'<div class="sub" style="padding:10px 0">주문이 없습니다.</div>'}</div>`+bag;
 }
 
