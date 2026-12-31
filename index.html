@@ -96,7 +96,9 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
 <script>
 'use strict';
 // 데이터 위치. REPO 가 비어 있으면 같은 폴더의 data.enc.json 을 읽는다.
-const REPO='sean191919/board';const DATA_BRANCH='data';
+const REPO='sean191919/board';const DATA_BRANCH='data';const VER='3';
+// 화면이 새로 올라오면 스스로 새 버전을 받아 온다(홈 화면 앱은 새로고침 버튼이 없어서).
+async function checkVer(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);if(v!==VER&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}catch(e){}}
 const $=s=>document.querySelector(s);
 const SYMS=['BTC','ETH','SOL','XRP'];
 const col=s=>`var(--${s})`;
@@ -351,7 +353,8 @@ window.addEventListener('hashchange',render);
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,150)});
 $('#go').onclick=()=>unlock($('#pw').value);
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')unlock($('#pw').value)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(false)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVer();load(false)}});
+setInterval(()=>{if(!document.hidden)checkVer()},300000);checkVer();
 setInterval(()=>{if(!document.hidden)load(false)},REPO?90000:60000);
 setInterval(stamp,30000);
 (async()=>{
