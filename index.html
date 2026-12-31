@@ -19,11 +19,18 @@
 .up{color:var(--up)}.down{color:var(--down)}.cb{color:var(--buy);font-weight:700}.cs{color:var(--sell);font-weight:700}
 .ib{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;margin:-10px -10px -10px 0;color:var(--ink)}
 .stack{display:flex;gap:2px;height:10px;border-radius:5px;background:var(--track);overflow:hidden;margin:6px 0 4px}.stack span{height:100%}
-.drow{display:block;padding:11px 0;border-top:1px solid var(--line)}.drow:first-of-type{border-top:0}
+.drow{display:block;padding:12px 0 13px;border-top:1px solid var(--line)}.drow:first-of-type{border-top:0}
 .drow .d2{display:flex;justify-content:space-between;gap:8px;margin-top:7px;padding:0 22px 0 18px;font-size:12.5px;color:var(--mute)}.drow .d2 b{color:var(--ink)}
 .cells{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .cell{border:1px solid var(--edge);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;min-height:76px}
 .cell .ct{display:flex;align-items:center;gap:6px;font-size:12px}.cell.empty{border-style:dashed;color:var(--mute)}
+.track::before,.track::after{content:"";position:absolute;top:-4px;width:3px;height:18px;border-radius:2px}.track::before{left:0;background:var(--buy)}.track::after{right:0;background:var(--sell)}
+.track.openr{background:linear-gradient(90deg,var(--track) 50%,transparent)}.track.openr::after{display:none}
+.track.openl{background:linear-gradient(270deg,var(--track) 50%,transparent)}.track.openl::before{display:none}
+.pill{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.pill.b{color:var(--buy);background:color-mix(in srgb,var(--buy) 14%,transparent)}.pill.s{color:var(--sell);background:color-mix(in srgb,var(--sell) 16%,transparent)}
+.stk{font-size:11px;font-weight:700;border-radius:5px;padding:2px 6px;color:var(--card)}.stk.b{background:var(--buy)}.stk.s{background:var(--sell)}
+.cell.nb{border:1.5px solid var(--buy)}.cell.ns{border:1.5px solid var(--sell)}.cell .big{font-size:13px}.cell .big b{font-size:14px}
 .note{font-size:12px;color:var(--mute);line-height:1.5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -96,7 +103,7 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
 <script>
 'use strict';
 // 데이터 위치. REPO 가 비어 있으면 같은 폴더의 data.enc.json 을 읽는다.
-const REPO='sean191919/board';const DATA_BRANCH='data';const VER='4';
+const REPO='sean191919/board';const DATA_BRANCH='data';const VER='5';
 // 화면이 새로 올라오면 스스로 새 버전을 받아 온다(홈 화면 앱은 새로고침 버튼이 없어서).
 async function checkVer(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);if(v!==VER&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}catch(e){}}
 const $=s=>document.querySelector(s);
@@ -118,6 +125,7 @@ function when(t){const now=Date.now()/1000;if(ymd(t)===ymd(now))return '오늘 '
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dist=(target,price)=>(target/price-1)*100;
 const sg=x=>x>0?'up':x<0?'down':'';
+const BUY='<span class="cb">매수</span>',SELL='<span class="cs">매도</span>';
 const ap=(target,price)=>Math.abs(dist(target,price)).toFixed(1)+'%';
 
 /* ---------- 암호 ---------- */
@@ -224,6 +232,15 @@ function fundCard(){
 <div class="row"><span class="sw" style="background:var(--axis)"></span><span class="grow">매수 주문에 걸어 둔 돈 <span class="sub">${wn}칸</span></span><b class="num">${n0(wait)}원</b></div>
 ${D.cash?`<div class="row"><span class="sw" style="box-shadow:inset 0 0 0 1.5px var(--mute)"></span><span class="grow">남은 현금 <span class="sub">회전에 안 쓰는 돈</span></span><b class="num">${n0(D.cash.free)}원</b></div>`:''}</div>`;
 }
+function distTrack(c){
+  const hb=!!c.next_buy,hs=!!c.next_sell,step=(D.pool.step||1)/100;
+  if(!hb&&!hs)return `<div class="note" style="margin-top:8px">걸려 있는 주문이 없습니다.</div>`;
+  let p=hb&&hs?(c.price-c.next_buy)/(c.next_sell-c.next_buy):hb?(c.price/c.next_buy-1)/(2*step):1-(c.next_sell/c.price-1)/(2*step);
+  p=Math.max(0.03,Math.min(0.97,p));
+  const L=hb?`<div class="num">${BUY} <b>${px(c.next_buy)}</b></div><div class="small num">↓ ${ap(c.next_buy,c.price)} 내리면 체결</div>`:`<div class="sub">매수 대기 없음</div><div class="small">칸이 모두 참</div>`;
+  const R=hs?`<div class="num">${SELL} <b>${px(c.next_sell)}</b></div><div class="small num">↑ ${ap(c.next_sell,c.price)} 오르면 체결</div>`:`<div class="sub">팔 물량 없음</div><div class="small">회전분 모두 팔림</div>`;
+  return `<div class="track${hb&&hs?'':hb?' openr':' openl'}" role="img" aria-label="${c.sym} 현재가 위치"><span class="dot" style="left:${(p*100).toFixed(1)}%;background:${col(c.sym)}"></span></div><div class="pair"><div>${L}</div><div class="r">${R}</div></div>`;
+}
 function vHome(){
   const tp=D.today.profit||0;
   return `<div class="tiles">
@@ -231,8 +248,8 @@ function vHome(){
 <div class="tile"><span class="sub">누적 수익</span><b class="num ${sg(D.pool.realized)}">${won(D.pool.realized)}</b><span class="small">회전 ${D.pool.trips}회 · ${md(D.pool.since)}부터</span></div></div>
 ${fundCard()}
 <div class="card"><div class="head"><h2>최근 24시간 등락률</h2><span class="small">그래프를 누르면 값 표시</span></div><div class="chartbox" id="hc"></div></div>
-<div class="card" style="padding-bottom:0;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>다음 주문까지 남은 거리</h2><span class="small">지금 가격 기준</span></div>
-${D.coins.map(c=>`<a class="drow" href="#coin/${c.sym}"><div class="pair" style="align-items:center"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b>${c.sym}</b><span class="num">${px(c.price)}원</span></span>${chev}</div><div class="d2"><span>↓ ${c.next_buy?`<b class="num">${ap(c.next_buy,c.price)}</b> 내리면 <span class="cb">매수</span>`:'매수 대기 없음'}</span><span>↑ ${c.next_sell?`<b class="num">${ap(c.next_sell,c.price)}</b> 오르면 <span class="cs">매도</span>`:'팔 물량 없음'}</span></div></a>`).join('')}</div>
+<div class="card" style="padding-bottom:0;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>다음 주문까지 남은 거리</h2><span class="small">점 = 현재가 · 왼쪽 끝 ${BUY} · 오른쪽 끝 ${SELL}</span></div>
+${D.coins.map(c=>`<a class="drow" href="#coin/${c.sym}"><div class="pair" style="align-items:center;margin-bottom:10px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b>${c.sym}</b><span class="num">현재 <b>${px(c.price)}</b>원</span></span>${chev}</div>${distTrack(c)}</a>`).join('')}</div>
 <div class="card" style="padding-bottom:4px;padding-top:10px"><div class="head" style="align-items:center;margin-bottom:0"><h2>최근 체결</h2><a class="sub" href="#history" style="padding:6px 0 6px 12px">전체 보기</a></div>
 ${D.fills.slice(0,3).map(fillRow).join('')||'<div class="sub" style="padding:10px 0">아직 체결이 없습니다.</div>'}</div>`;
 }
@@ -241,20 +258,20 @@ ${D.fills.slice(0,3).map(fillRow).join('')||'<div class="sub" style="padding:10p
 function vOrders(){
   const cards=D.coins.map(c=>{
     const hs=c.slots.filter(x=>x.st==='held'),bs=c.slots.filter(x=>x.st==='buy'),n=D.pool.slots;
-    let bar;
-    if(c.next_buy&&c.next_sell){const p=Math.max(0,Math.min(1,(c.price-c.next_buy)/(c.next_sell-c.next_buy)));
-      bar=`<div class="small" style="margin-top:12px">현재가 위치 · 점이 왼쪽 끝에 닿으면 <span class="cb">매수</span>, 오른쪽 끝에 닿으면 <span class="cs">매도</span></div><div class="track"><span class="dot" style="left:${(p*100).toFixed(1)}%;background:${col(c.sym)}"></span></div>
-<div class="pair"><div><div class="num"><span class="cb">매수</span> <b>${px(c.next_buy)}</b></div><div class="small num">${ap(c.next_buy,c.price)} 내리면</div></div><div class="r"><div class="num"><span class="cs">매도</span> <b>${px(c.next_sell)}</b></div><div class="small num">${ap(c.next_sell,c.price)} 오르면</div></div></div>`}
-    else if(c.next_buy)bar=`<div class="note" style="margin-top:10px">회전 물량이 모두 팔려서 지금은 팔 주문이 없습니다. <b class="num" style="color:var(--ink)">${px(c.next_buy)}</b>까지 내리면(${ap(c.next_buy,c.price)}) 다시 삽니다.</div>`;
-    else if(c.next_sell)bar=`<div class="note" style="margin-top:10px">칸이 모두 차서 매수 대기가 없습니다. <b class="num" style="color:var(--ink)">${px(c.next_sell)}</b>까지 오르면(${ap(c.next_sell,c.price)}) 한 칸이 팔립니다.</div>`;
-    else bar=`<div class="note" style="margin-top:10px">걸려 있는 주문이 없습니다.</div>`;
-    const cells=c.slots.map(x=>x.st==='held'
-      ?`<div class="cell"><div class="ct"><span class="sw" style="background:${col(c.sym)}"></span><b>보유</b><span class="small num" style="margin-left:auto">${x.at?when(x.at):''}</span></div><div class="num"><b>${px(x.buy)}</b>에 <span class="cb">매수</span>함</div><div class="small num">${x.sell?px(x.sell)+'에 <span class="cs">매도</span> 예정':'매도 주문 준비 중'}</div></div>`
-      :`<div class="cell"><div class="ct"><span class="sw" style="box-shadow:inset 0 0 0 1.5px ${col(c.sym)}"></span><b class="cb">매수 대기</b></div><div class="num"><b>${px(x.buy)}</b>에 <span class="cb">매수</span> 예정</div><div class="small num">${ap(x.buy,c.price)} 내리면 체결</div></div>`).join('')
+    const cells=c.slots.map(x=>{
+      if(x.st==='held'){const nx=x.sell&&x.sell===c.next_sell,gap=x.sell?x.sell-c.price:0;
+        return `<div class="cell${nx?' ns':''}"><div class="ct">${nx?'<span class="stk s">다음 매도</span>':`<span class="sw" style="background:${col(c.sym)}"></span><b>보유</b>`}${x.sell?`<span class="pill s num">↑ ${ap(x.sell,c.price)}</span>`:''}</div>
+<div class="big num">${x.sell?`<b>${px(x.sell)}</b>에 ${SELL}`:'매도 주문 준비 중'}</div>
+<div class="small num">${x.sell?(gap>=0?`현재가보다 ${px(gap)}원 위`:'곧 체결'):''}</div>
+<div class="small num">${px(x.buy)}에 ${BUY}${x.at?' <span style="white-space:nowrap">· '+when(x.at)+'</span>':''}</div></div>`}
+      const nx=x.buy===c.next_buy,gap=c.price-x.buy;
+      return `<div class="cell${nx?' nb':''}"><div class="ct">${nx?'<span class="stk b">다음 매수</span>':`<span class="sw" style="box-shadow:inset 0 0 0 1.5px ${col(c.sym)}"></span><b>매수 대기</b>`}<span class="pill b num">↓ ${ap(x.buy,c.price)}</span></div>
+<div class="big num"><b>${px(x.buy)}</b>에 ${BUY}</div>
+<div class="small num">${gap>=0?`현재가보다 ${px(gap)}원 아래`:'곧 체결'}</div></div>`}).join('')
       +Array.from({length:Math.max(0,n-c.slots.length)},()=>`<div class="cell empty"><div class="ct"><b>빈 칸</b></div><div class="small">가격이 움직이면 다시 채워짐</div></div>`).join('');
-    return `<div class="card"><a href="#coin/${c.sym}" class="pair" style="align-items:center;min-height:28px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b style="font-size:15px">${c.sym}</b></span><span style="display:flex;align-items:center;gap:6px"><span class="num" style="font-size:15px;font-weight:700">${px(c.price)}원</span>${chev}</span></a>${bar}
-<div class="small" style="margin-top:12px">${n}칸 중 보유 ${hs.length}칸 · 매수 대기 ${bs.length}칸</div><div class="cells">${cells}</div></div>`}).join('');
-  return cards+fundCard();
+    return `<div class="card"><a href="#coin/${c.sym}" class="pair" style="align-items:center;min-height:28px;margin-bottom:12px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b style="font-size:15px">${c.sym}</b></span><span style="display:flex;align-items:center;gap:6px"><span class="num" style="font-size:15px">현재 <b>${px(c.price)}</b>원</span>${chev}</span></a>${distTrack(c)}
+<div class="small" style="margin-top:14px">${n}칸 중 보유 ${hs.length}칸 · 매수 대기 ${bs.length}칸 · <span class="pill b" style="padding:1px 6px">↓ 내리면 체결</span> <span class="pill s" style="padding:1px 6px">↑ 오르면 체결</span></div><div class="cells">${cells}</div></div>`}).join('');
+  return `<div class="note">점은 현재가입니다. 왼쪽 끝까지 내리면 ${BUY}, 오른쪽 끝까지 오르면 ${SELL}가 체결됩니다. 색 테두리 칸이 가장 먼저 체결될 칸입니다.</div>`+cards+fundCard();
 }
 
 /* ---------- 코인별 ---------- */
@@ -300,26 +317,30 @@ function vCoin(){
 
 /* ---------- 내역 ---------- */
 function dayBars(el){
-  const d=D.daily,W=el.clientWidth,H=170,l=6,rgt=6,t=22,b=22,w=W-l-rgt,h=H-t-b,n=d.length;
-  const m=Math.max(1000,...d.map(x=>x.profit)),band=w/n,bw=Math.min(24,band-2);
+  const d=D.daily.slice(-10),W=el.clientWidth,H=184,l=4,rgt=4,t=24,b=22,w=W-l-rgt,h=H-t-b,n=d.length;
+  const m=Math.max(1000,...d.map(x=>x.profit)),band=w/n,bw=Math.min(26,band-6);
   let g=`<line x1="${l}" y1="${t+h}" x2="${l+w}" y2="${t+h}" stroke="var(--axis)"/>`;
-  const imax=d.reduce((a,x,i)=>x.profit>d[a].profit?i:a,0);
   d.forEach((x,i)=>{const cx=l+band*(i+.5),bh=Math.max(x.profit>0?2:0,h*Math.max(0,x.profit)/m),y=t+h-bh,r=Math.min(4,bh);
-    if(bh>0)g+=`<path d="M${cx-bw/2},${t+h}V${y+r}q0,-${r} ${r},-${r}h${bw-2*r}q${r},0 ${r},${r}V${t+h}z" fill="var(--BTC)"/>`;
-    if(i===imax&&x.profit>0)g+=`<text x="${cx}" y="${y-5}" font-size="11" font-weight="700" fill="var(--ink)" text-anchor="middle" class="num">${n0(x.profit)}</text>`;
-    if(n<=10||i%2===(n-1)%2)g+=`<text x="${cx}" y="${H-5}" font-size="11" fill="var(--mute)" text-anchor="middle">${+x.d.slice(8)}일</text>`;
+    g+=`<g class="bar" data-i="${i}">`+(bh>0?`<path d="M${cx-bw/2},${t+h}V${y+r}q0,-${r} ${r},-${r}h${bw-2*r}q${r},0 ${r},${r}V${t+h}z" fill="var(--BTC)"/>`:'')
+      +`<text x="${cx}" y="${y-5}" font-size="10" fill="var(--ink)" text-anchor="middle" class="num">${n0(x.profit)}</text>`
+      +`<text x="${cx}" y="${H-5}" font-size="11" fill="var(--mute)" text-anchor="middle">${+x.d.slice(8)}일</text></g>`;
     g+=`<rect data-i="${i}" x="${l+band*i}" y="0" width="${band}" height="${H}" fill="transparent"/>`});
   el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="날짜별 실현 수익">${g}</svg>`;
-  const out=$('#dsel'),show=i=>{const x=d[i];out.innerHTML=`${+x.d.slice(5,7)}월 ${+x.d.slice(8)}일 · <b class="num ${sg(x.profit)}">${won(x.profit)}</b> · 회전 ${x.trips}회`};
-  show(n-1);el.querySelectorAll('rect[data-i]').forEach(r=>r.addEventListener('pointerdown',()=>show(+r.dataset.i)));
+  const out=$('#dsel'),bars=el.querySelectorAll('g.bar');
+  const show=(i,on)=>{const x=d[i];out.innerHTML=`${+x.d.slice(5,7)}월 ${+x.d.slice(8)}일 · <b class="num ${sg(x.profit)}">${won(x.profit)}</b> · 회전 ${x.trips}회`;
+    bars.forEach((b,k)=>{b.style.opacity=on&&k!==i?.4:1;b.querySelector('text').style.fontWeight=k===i?700:400})};
+  show(n-1,false);
+  el.querySelectorAll('rect[data-i]').forEach(r=>{const i=+r.dataset.i;['pointerenter','pointermove','pointerdown'].forEach(e=>r.addEventListener(e,()=>show(i,true)))});
+  el.querySelector('svg').addEventListener('pointerleave',()=>show(n-1,false));
 }
 function vHistory(){
-  const avg=D.pool.trips?D.pool.realized/D.pool.trips:0,days=Math.max(1,(D.t-D.pool.since)/86400);
+  const tp=D.today.profit||0,days=Math.max(1,(D.t-D.pool.since)/86400);
   return `<div class="tiles">
+<div class="tile"><span class="sub">오늘 수익</span><b class="num ${sg(tp)}">${won(tp)}</b><span class="small">회전 ${D.today.trips}회</span></div>
 <div class="tile"><span class="sub">누적 수익</span><b class="num ${sg(D.pool.realized)}">${won(D.pool.realized)}</b><span class="small">${md(D.pool.since)}부터</span></div>
-<div class="tile"><span class="sub">회전 횟수</span><b class="num">${D.pool.trips}회</b><span class="small">하루 평균 ${(D.pool.trips/days).toFixed(1)}회</span></div>
-<div class="tile"><span class="sub">1회 평균</span><b class="num ${sg(avg)}">${won(avg)}</b><span class="small">수수료 뺀 금액</span></div></div>
-<div class="card"><div class="head"><h2>날짜별 수익</h2><span class="sub" id="dsel"></span></div><div class="chartbox" id="db"></div><div class="small">막대를 누르면 그날 값이 위에 표시됩니다.</div></div>
+<div class="tile"><span class="sub">회전 횟수</span><b class="num">${D.pool.trips}회</b><span class="small">하루 평균 ${(D.pool.trips/days).toFixed(1)}회</span></div></div>
+
+<div class="card"><div class="head"><h2>날짜별 수익</h2><span class="sub" id="dsel"></span></div><div class="chartbox" id="db"></div><div class="small">막대에 커서나 손가락을 올리면 그날 회전 횟수가 위에 표시됩니다.</div></div>
 <div class="card" style="padding-bottom:4px;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>체결 내역</h2><span class="small">전체 ${D.fills_total}건</span></div>
 ${D.fills.slice(0,fillsShown).map(fillRow).join('')}${D.fills.length>fillsShown?'<button class="more" id="more">더 보기</button>':''}</div>`;
 }
