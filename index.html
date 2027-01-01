@@ -105,7 +105,7 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
 <script>
 'use strict';
 // 데이터 위치. REPO 가 비어 있으면 같은 폴더의 data.enc.json 을 읽는다.
-const REPO='sean191919/board';const DATA_BRANCH='data';const VER='8';
+const REPO='sean191919/board';const DATA_BRANCH='data';const VER='9';
 // 화면이 새로 올라오면 스스로 새 버전을 받아 온다(홈 화면 앱은 새로고침 버튼이 없어서).
 async function checkVer(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);if(v!==VER&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}catch(e){}}
 const $=s=>document.querySelector(s);
@@ -143,10 +143,14 @@ async function decrypt(env,keyB64){
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(env.iv)},key,b64(env.ct));
   return JSON.parse(new TextDecoder().decode(pt));
 }
+let RL=null;
+// 비로그인 GitHub API는 같은 인터넷 주소당 1시간 60회라, 남은 횟수에 맞춰 확인 간격을 정한다(보통 약 60초).
+function pollDelay(){if(!REPO)return 60000;if(!RL)return 90000;const left=Math.max(RL.rst-Date.now()/1000,1);if(RL.rem<=2)return Math.min(left+5,300)*1000;return Math.min(Math.max(left/(RL.rem-2),45),300)*1000}
 async function fetchEnv(){
   if(REPO){
     try{
       const r=await fetch(`https://api.github.com/repos/${REPO}/contents/data.enc.json?ref=${DATA_BRANCH}&t=${Date.now()}`,{cache:'no-store'});
+      const rem=+r.headers.get('x-ratelimit-remaining'),rst=+r.headers.get('x-ratelimit-reset');if(rst)RL={rem,rst};
       if(r.ok){const j=await r.json();return JSON.parse(new TextDecoder().decode(b64(j.content.replace(/\s/g,''))))}
     }catch(e){}
     const r2=await fetch(`https://raw.githubusercontent.com/${REPO}/${DATA_BRANCH}/data.enc.json?t=${Date.now()}`,{cache:'no-store'});
@@ -518,7 +522,7 @@ $('#go').onclick=()=>unlock($('#pw').value);
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')unlock($('#pw').value)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVer();load(false)}});
 setInterval(()=>{if(!document.hidden)checkVer()},300000);checkVer();
-setInterval(()=>{if(!document.hidden)load(false)},REPO?90000:60000);
+(function poll(){setTimeout(async()=>{if(!document.hidden)await load(false);poll()},pollDelay())})();
 setInterval(stamp,30000);
 (async()=>{
   KEY=localStorage.getItem('k');
