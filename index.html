@@ -106,7 +106,7 @@ nav a.on::before{content:"";position:absolute;top:0;left:28px;right:28px;height:
 <script>
 'use strict';
 // 데이터 위치. REPO 가 비어 있으면 같은 폴더의 data.enc.json 을 읽는다.
-const REPO='sean191919/board';const DATA_BRANCH='data';const VER='10';
+const REPO='sean191919/board';const DATA_BRANCH='data';const VER='11';
 // 화면이 새로 올라오면 스스로 새 버전을 받아 온다(홈 화면 앱은 새로고침 버튼이 없어서).
 async function checkVer(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);if(v!==VER&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}catch(e){}}
 const $=s=>document.querySelector(s);
@@ -129,9 +129,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const dist=(target,price)=>(target/price-1)*100;
 const sg=x=>x>0?'up':x<0?'down':'';
 const BUY='<span class="cb">매수</span>',SELL='<span class="cs">매도</span>';
-const GN={r:'회전',s:'단타'};const gOf=x=>x.g||'r';
-const realAll=()=>D.pool.realized+(D.scalp?D.scalp.realized:0),tripsAll=()=>D.pool.trips+(D.scalp?D.scalp.trips:0);
-const todayTrips=()=>`회전 ${D.today.rn??D.today.trips}회`+(D.scalp?` · 단타 ${D.today.sn||0}회`:'');
+const GN={r:'회전',s:'단타',x:'추가'};const GL={r:'회전',s:'초단타',x:'추가 사다리'};const gOf=x=>x.g||'r';
+const realAll=()=>D.pool.realized+(D.scalp?D.scalp.realized:0)+(D.extra?D.extra.realized:0),tripsAll=()=>D.pool.trips+(D.scalp?D.scalp.trips:0)+(D.extra?D.extra.trips:0);
+const todayTrips=()=>`회전 ${D.today.rn??D.today.trips}회`+(D.scalp?` · 단타 ${D.today.sn||0}회`:'')+(D.extra&&D.today.xn?` · 추가 ${D.today.xn}회`:'');
 const ap=(target,price)=>Math.abs(dist(target,price)).toFixed(1)+'%';
 
 /* ---------- 암호 ---------- */
@@ -230,18 +230,18 @@ function homeChart(el){
 const chev='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 3l4 4-4 4"/></svg>';
 function fillRow(f){
   const buy=f.side==='buy';
-  return `<div class="fill"><div class="sub num" style="width:74px">${when(f.t)}</div><span class="sw" style="background:${col(f.sym)}"></span><div style="width:60px;font-weight:600">${f.sym} ${buy?'<span class="cb">매수</span>':'<span class="cs">매도</span>'}</div><div class="grow num">${px(f.price)}${f.g==='s'?'<span class="tg">단타</span>':''}</div><div class="r num ${buy?'':sg(f.net)}" style="${buy?'color:var(--mute);font-size:12px':'font-weight:700'}">${buy?man(Math.round(f.krw/1000)*1000):won(f.net)}</div></div>`;
+  return `<div class="fill"><div class="sub num" style="width:74px">${when(f.t)}</div><span class="sw" style="background:${col(f.sym)}"></span><div style="width:60px;font-weight:600">${f.sym} ${buy?'<span class="cb">매수</span>':'<span class="cs">매도</span>'}</div><div class="grow num">${px(f.price)}${f.g==='s'||f.g==='x'?`<span class="tg">${GN[f.g]}</span>`:''}</div><div class="r num ${buy?'':sg(f.net)}" style="${buy?'color:var(--mute);font-size:12px':'font-weight:700'}">${buy?man(Math.round(f.krw/1000)*1000):won(f.net)}</div></div>`;
 }
 function fundCard(){
   let held=0,wait=0,hn=0,wn=0;
   for(const c of D.coins)for(const x of c.slots){if(x.st==='held'){held+=x.cost;hn++}else{wait+=x.cost;wn++}}
-  const S=D.scalp,cap=D.pool.cap+(S?S.cap:0),a=Math.min(100,held/cap*100),b=Math.min(100-a,wait/cap*100);
+  const S=D.scalp,X=D.extra,cap=D.pool.cap+(S?S.cap:0)+(X?X.cap:0),a=Math.min(100,held/cap*100),b=Math.min(100-a,wait/cap*100);
   return `<div class="card" style="padding-bottom:2px"><div class="head" style="margin-bottom:0"><h2>${S?'격자 자금':'회전 자금'}</h2><span class="small">한도 ${n0(cap)}원</span></div>
 <div class="stack" role="img" aria-label="회전 자금 중 코인 보유 ${Math.round(a)}%, 매수 대기 ${Math.round(b)}%"><span style="width:${a}%;background:var(--ink)"></span><span style="width:${b}%;background:var(--axis)"></span></div>
 <div class="row" style="border-top:0"><span class="sw" style="background:var(--ink)"></span><span class="grow">코인으로 보유 중 <span class="sub">${hn}칸</span></span><b class="num">${n0(held)}원</b></div>
 <div class="row"><span class="sw" style="background:var(--axis)"></span><span class="grow">매수 주문에 걸어 둔 돈 <span class="sub">${wn}칸</span></span><b class="num">${n0(wait)}원</b></div>
 ${D.cash?`<div class="row"><span class="sw" style="box-shadow:inset 0 0 0 1.5px var(--mute)"></span><span class="grow">남은 현금 <span class="sub">격자에 안 쓰는 돈</span></span><b class="num">${n0(D.cash.free)}원</b></div>`:''}
-${S?`<div class="row"><span class="grow">회전 <span class="sub">${D.pool.step}% 간격 · ${D.pool.slots}칸 × ${man(D.pool.slot_krw)}</span></span><span class="num"><b>${man(D.pool.used)}</b> <span class="sub">/ ${man(D.pool.cap)}</span></span></div><div class="row"><span class="grow">초단타 <span class="sub">${S.step}% 간격 · ${S.slots}칸 × ${man(S.slot_krw)}</span></span><span class="num"><b>${man(S.used)}</b> <span class="sub">/ ${man(S.cap)}</span></span></div>`:''}</div>`;
+${S?`<div class="row"><span class="grow">회전 <span class="sub">${D.pool.step}% 간격 · ${D.pool.slots}칸 × ${man(D.pool.slot_krw)}</span></span><span class="num"><b>${man(D.pool.used)}</b> <span class="sub">/ ${man(D.pool.cap)}</span></span></div><div class="row"><span class="grow">초단타 <span class="sub">${S.step}% 간격 · ${S.slots}칸 × ${man(S.slot_krw)}</span></span><span class="num"><b>${man(S.used)}</b> <span class="sub">/ ${man(S.cap)}</span></span></div>`:''}${X?`<div class="row"><span class="grow">추가 사다리 <span class="sub">1회용 · ${X.slots}칸 × ${man(X.slot_krw)}</span></span><span class="num"><b>${man(X.used)}</b> <span class="sub">/ ${man(X.cap)}</span></span></div>`:''}</div>`;
 }
 function distTrack(c){
   const hb=!!c.next_buy,hs=!!c.next_sell,step=(D.pool.step||1)/100;
@@ -254,7 +254,7 @@ function distTrack(c){
 }
 function chipRow(c){
   const MAXC=3,bs=c.slots.filter(x=>x.st==='buy').sort((a,b)=>b.buy-a.buy),ss=c.slots.filter(x=>x.st==='held'&&x.sell).sort((a,b)=>a.sell-b.sell);
-  const lab=(x,i,k)=>D.scalp?GN[gOf(x)]:k+(i+1);
+  const lab=(x,i,k)=>D.scalp||D.extra?GN[gOf(x)]:k+(i+1);
   let h='';
   if(bs.length>MAXC)h+=`<div class="ch more"><small>매수</small><b>+${bs.length-MAXC}</b></div>`;
   for(let i=Math.min(MAXC,bs.length)-1;i>=0;i--)h+=`<div class="ch b${i===0?' on':''}"><small>${lab(bs[i],i,'매수')}</small><b>↓${ap(bs[i].buy,c.price)}</b></div>`;
@@ -278,7 +278,7 @@ ${D.fills.slice(0,3).map(fillRow).join('')||'<div class="sub" style="padding:10p
 }
 
 /* ---------- 주문 ---------- */
-function poolGroups(c){return [['r',D.pool]].concat(D.scalp&&D.scalp.syms.includes(c.sym)?[['s',D.scalp]]:[])}
+function poolGroups(c){return [['r',D.pool]].concat(D.scalp&&D.scalp.syms.includes(c.sym)?[['s',D.scalp]]:[]).concat(D.extra&&D.extra.syms.includes(c.sym)?[['x',D.extra]]:[])}
 function vOrders(){
   const cell=(c,x)=>{
       if(x.st==='held'){const nx=x.sell&&x.sell===c.next_sell,gap=x.sell?x.sell-c.price:0;
@@ -293,8 +293,8 @@ function vOrders(){
   const cards=D.coins.map(c=>{
     const secs=poolGroups(c).map(([g,P])=>{
       const sl=c.slots.filter(x=>gOf(x)===g),hs=sl.filter(x=>x.st==='held').length,bs=sl.length-hs,cool=g==='s'&&P.cool&&P.cool[c.sym];
-      const cells=sl.map(x=>cell(c,x)).join('')+Array.from({length:Math.max(0,P.slots-sl.length)},()=>`<div class="cell empty"><div class="ct"><b>빈 칸</b></div><div class="small">${cool?'쉬는 시간이 끝나면 다시 채워짐':'가격이 움직이면 다시 채워짐'}</div></div>`).join('');
-      return `<div class="gh"><b>${g==='s'?'초단타':'회전'} ${P.step}%</b> · ${P.slots}칸 중 보유 ${hs}칸 · 매수 대기 ${bs}칸${cool?` · <b style="color:var(--down)">급락 감지, ${hm(cool)}까지 매수 쉼</b>`:''}</div><div class="cells">${cells}</div>`}).join('');
+      const cells=sl.map(x=>cell(c,x)).join('')+Array.from({length:Math.max(0,P.slots-sl.length)},()=>`<div class="cell empty"><div class="ct"><b>빈 칸</b></div><div class="small">${g==='x'?'한 번 쓰고 끝난 칸 (다시 안 삼)':cool?'쉬는 시간이 끝나면 다시 채워짐':'가격이 움직이면 다시 채워짐'}</div></div>`).join('');
+      return `<div class="gh"><b>${GL[g]} ${P.step}%</b> · ${P.slots}칸 중 보유 ${hs}칸 · 매수 대기 ${bs}칸${g==='x'?` · 1회용, 끝난 칸 ${P.slots-(P.left&&P.left[c.sym]!=null?P.left[c.sym]:P.slots)}칸`:''}${cool?` · <b style="color:var(--down)">급락 감지, ${hm(cool)}까지 매수 쉼</b>`:''}</div><div class="cells">${cells}</div>`}).join('');
     return `<div class="card"><a href="#coin/${c.sym}" class="pair" style="align-items:center;min-height:28px;margin-bottom:12px"><span style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${col(c.sym)}"></span><b style="font-size:15px">${c.sym}</b></span><span style="display:flex;align-items:center;gap:6px"><span class="num" style="font-size:15px">현재 <b>${px(c.price)}</b>원</span>${chev}</span></a>${distTrack(c)}${secs}</div>`}).join('');
   return `<div class="note">점은 현재가입니다. 왼쪽 끝까지 내리면 ${BUY}, 오른쪽 끝까지 오르면 ${SELL}가 체결됩니다. 색 테두리 칸이 가장 먼저 체결될 칸입니다. <span class="pill b" style="padding:1px 6px;margin:0">↓ 내리면 체결</span> <span class="pill s" style="padding:1px 6px;margin:0">↑ 오르면 체결</span></div>`+cards+fundCard();
 }
@@ -327,7 +327,7 @@ function vCoin(){
   const rowOf=x=>x.st==='held'
     ?`<div class="row"><span class="tag" style="background:var(--ink);color:var(--card);border-color:var(--ink)">보유</span><span class="grow num">${px(x.buy)} 에 <span class="cb">매수</span></span><span class="r num">${x.sell?`<b>${px(x.sell)}</b> 에 <span class="cs">매도</span> 예정 <span class="sub">${ap(x.sell,c.price)} 오르면</span>`:'매도 준비 중'}</span></div>`
     :`<div class="row"><span class="tag">대기</span><span class="grow num"><b>${px(x.buy)}</b> 에 <span class="cb">매수</span> 예약</span><span class="r num sub">${ap(x.buy,c.price)} 내리면</span></div>`;
-  const lists=poolGroups(c).map(([g,P])=>{const sl=c.slots.filter(x=>gOf(x)===g);return `<div class="card" style="padding-bottom:2px;padding-top:10px"><h2 style="margin-bottom:2px">${g==='s'?'초단타':'회전'} 칸 ${sl.length} / ${P.slots} <span class="sub" style="font-weight:400">${P.step}% 간격</span></h2>${sl.map(rowOf).join('')||'<div class="sub" style="padding:10px 0">주문이 없습니다.</div>'}</div>`}).join('');
+  const lists=poolGroups(c).map(([g,P])=>{const sl=c.slots.filter(x=>gOf(x)===g);return `<div class="card" style="padding-bottom:2px;padding-top:10px"><h2 style="margin-bottom:2px">${GL[g]} 칸 ${sl.length} / ${P.slots} <span class="sub" style="font-weight:400">${P.step}% 간격</span></h2>${sl.map(rowOf).join('')||'<div class="sub" style="padding:10px 0">주문이 없습니다.</div>'}</div>`}).join('');
   let bag='';
   if(c.bag){const val=c.bag.qty*c.price,pl=val-c.bag.cost;
     bag=`<div class="card"><div class="head"><h2>장기 보유분</h2><span class="small">설 전까지 보유, 손실 매도 없음</span></div>
@@ -352,7 +352,7 @@ function dayBars(el){
     g+=`<rect data-i="${i}" x="${l+band*i}" y="0" width="${band}" height="${H}" fill="transparent"/>`});
   el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="날짜별 실현 수익">${g}</svg>`;
   const out=$('#dsel'),bars=el.querySelectorAll('g.bar');
-  const show=(i,on)=>{const x=d[i];out.innerHTML=`${+x.d.slice(5,7)}월 ${+x.d.slice(8)}일 · <b class="num ${sg(x.profit)}">${won(x.profit)}</b> · ${x.sn?`회전 ${x.rn}회 ${won(x.r)} · 단타 ${x.sn}회 ${won(x.s)}`:`회전 ${x.trips}회`}`;
+  const show=(i,on)=>{const x=d[i];out.innerHTML=`${+x.d.slice(5,7)}월 ${+x.d.slice(8)}일 · <b class="num ${sg(x.profit)}">${won(x.profit)}</b> · ${x.sn||x.xn?`회전 ${x.rn}회 ${won(x.r)}`+(x.sn?` · 단타 ${x.sn}회 ${won(x.s)}`:'')+(x.xn?` · 추가 ${x.xn}회 ${won(x.x)}`:''):`회전 ${x.trips}회`}`;
     bars.forEach((b,k)=>{b.style.opacity=on&&k!==i?.4:1;b.querySelector('text').style.fontWeight=k===i?700:400})};
   show(n-1,false);
   el.querySelectorAll('rect[data-i]').forEach(r=>{const i=+r.dataset.i;['pointerenter','pointermove','pointerdown'].forEach(e=>r.addEventListener(e,()=>show(i,true)))});
@@ -363,7 +363,7 @@ function vHistory(){
   return `<div class="tiles">
 <div class="tile"><span class="sub">오늘 수익</span><b class="num ${sg(tp)}">${won(tp)}</b><span class="small">${todayTrips()}</span></div>
 <div class="tile"><span class="sub">누적 수익</span><b class="num ${sg(realAll())}">${won(realAll())}</b><span class="small">${md(D.pool.since)}부터</span></div>
-<div class="tile"><span class="sub">회전 횟수</span><b class="num">${tripsAll()}회</b><span class="small">${D.scalp?`회전 ${D.pool.trips} · 단타 ${D.scalp.trips}`:`하루 평균 ${(D.pool.trips/days).toFixed(1)}회`}</span></div></div>
+<div class="tile"><span class="sub">회전 횟수</span><b class="num">${tripsAll()}회</b><span class="small">${D.scalp?`회전 ${D.pool.trips} · 단타 ${D.scalp.trips}`+(D.extra?` · 추가 ${D.extra.trips}`:''):`하루 평균 ${(D.pool.trips/days).toFixed(1)}회`}</span></div></div>
 
 <div class="card"><div class="head"><h2>날짜별 수익</h2><span class="sub" id="dsel"></span></div><div class="chartbox" id="db"></div><div class="small">막대에 커서나 손가락을 올리면 그날 회전 횟수가 위에 표시됩니다.</div></div>
 <div class="card" style="padding-bottom:4px;padding-top:10px"><div class="head" style="margin-bottom:0"><h2>체결 내역</h2><span class="small">전체 ${D.fills_total}건</span></div>
@@ -510,7 +510,8 @@ function stamp(){
   else{if(D.health&&!D.health.pool)warn.push('회전 프로그램이 멈춰 있습니다.');
   if(D.health&&!D.health.bot)warn.push('메인 봇이 멈춰 있습니다.');
   if(D.pool&&!D.pool.enabled)warn.push('회전이 꺼져 있습니다(새 매수 없음).');
-  if(D.scalp&&!D.scalp.alive)warn.push('초단타 프로그램이 멈춰 있습니다.');else if(D.scalp&&!D.scalp.enabled)warn.push('초단타가 꺼져 있습니다(새 매수 없음).');}
+  if(D.scalp&&!D.scalp.alive)warn.push('초단타 프로그램이 멈춰 있습니다.');else if(D.scalp&&!D.scalp.enabled)warn.push('초단타가 꺼져 있습니다(새 매수 없음).');
+  if(D.extra&&!D.extra.alive)warn.push('추가 사다리 프로그램이 멈춰 있습니다.');}
   $('#warn').innerHTML=warn.length?`<div class="banner" role="status"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--warnink)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M8 2l6.5 11.5h-13z" stroke-linejoin="round"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg><div>${warn.map(esc).join('<br>')}</div></div>`:'';
 }
 function render(){
